@@ -34,7 +34,7 @@ document.getElementById('soundBtn').addEventListener('click',()=>{initAudio();se
 let W,H,DPR=1,last=0,started=false,won=false;
 const world={w:2600,h:2200};
 const cam={x:0,y:0};
-const player={x:1300,y:1750,r:18,a:0,vx:0,vy:0,attack:0,dash:0,health:5,inv:0};
+const player={x:1300,y:1750,r:18,a:0,vx:0,vy:0,faceX:0,faceY:-1,attack:0,dash:0,dashCooldown:0,dashX:0,dashY:-1,health:5,inv:0};
 const keys={};
 const stones=[{x:720,y:430,got:false},{x:1840,y:560,got:false},{x:2050,y:1550,got:false}];
 const enemies=[
@@ -50,7 +50,8 @@ for(let i=0;i<260;i++)grass.push({x:(i*347+73)%world.w,y:(i*593+31)%world.h,s:3+
 const trees=[];for(let i=0;i<90;i++){let x=(i*437)%world.w,y=(i*683)%world.h;if(Math.hypot(x-world.w/2,y-world.h/2)<260||y>1950)continue;trees.push({x,y,s:46+(i%5)*8,phase:i*.23});}
 const rocks=[];for(let i=0;i<45;i++)rocks.push({x:(i*311+90)%world.w,y:(i*521+140)%world.h,s:10+(i%4)*5,rot:i*.61});
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();if(e.key===' '||e.key.toLowerCase()==='z')attack()});
+function dash(){if(!started||won||player.dash>0||player.dashCooldown>0)return;initAudio();player.dash=.18;player.dashCooldown=.72;player.dashX=player.faceX;player.dashY=player.faceY}
+addEventListener('keydown',e=>{const key=e.key.toLowerCase();keys[key]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(key))e.preventDefault();if(key==='shift'&&!e.repeat)dash();if(e.key===' '||key==='z')attack()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 function attack(){if(!started||won||player.attack>0)return;initAudio();player.attack=.32;swordSound();showMessage('Sword','Cut through shadow and thorn!',.45)}
 function showMessage(title,text,dur=1.8){const m=document.getElementById('message');document.getElementById('messageTitle').textContent=title;document.getElementById('messageText').textContent=text;m.classList.add('show');clearTimeout(showMessage.t);showMessage.t=setTimeout(()=>m.classList.remove('show'),dur*1000)}
@@ -137,7 +138,7 @@ function drawEnemy(e){
     ctx.fillStyle='#d95b63';ctx.fillRect(p.x-24,p.y-50,48*(e.hp/e.maxHp),5);
   }
 }
-function update(dt){if(!started)return;let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;let speed=keys.shift?260:170;if(player.dash>0){speed=430;player.dash-=dt}player.vx=dx*speed;player.vy=dy*speed;let nx=player.x+player.vx*dt,ny=player.y+player.vy*dt;if(nx>260&&nx<world.w-260)player.x=nx;if(ny>250&&ny<world.h-180)player.y=ny;if(dx||dy){player.a=Math.atan2(dy,dx)+Math.PI/2;if(performance.now()>audio.stepAt){stepSound();audio.stepAt=performance.now()+ (keys.shift?210:300)}}player.attack=Math.max(0,player.attack-dt);player.inv=Math.max(0,player.inv-dt);
+function update(dt){if(!started)return;let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;if(dx||dy){player.faceX=dx;player.faceY=dy;player.a=Math.atan2(dy,dx)+Math.PI/2}player.dashCooldown=Math.max(0,player.dashCooldown-dt);let speed=170;if(player.dash>0){speed=430;player.dash=Math.max(0,player.dash-dt);dx=player.dashX;dy=player.dashY}player.vx=dx*speed;player.vy=dy*speed;let nx=player.x+player.vx*dt,ny=player.y+player.vy*dt;if(nx>260&&nx<world.w-260)player.x=nx;if(ny>250&&ny<world.h-180)player.y=ny;if((dx||dy)&&performance.now()>audio.stepAt){stepSound();audio.stepAt=performance.now()+(player.dash>0?150:300)}player.attack=Math.max(0,player.attack-dt);player.inv=Math.max(0,player.inv-dt);
   cam.x+=(player.x-W*.5-cam.x)*.08;cam.y+=(player.y-H*.58-cam.y)*.08;cam.x=Math.max(0,Math.min(world.w-W,cam.x));cam.y=Math.max(0,Math.min(world.h-H,cam.y));
   enemies.forEach(e=>{
     if(!e.alive)return;
@@ -154,7 +155,7 @@ function update(dt){if(!started)return;let dx=(keys.d||keys.arrowright?1:0)-(key
     if(l<38&&player.inv<=0){player.health--;player.inv=1.2;hurtSound();player.x-=ex/l*70;player.y-=ey/l*70;if(player.health<=0){player.health=5;player.x=1300;player.y=1750;showMessage('The grove remembers','A second chance rises...')}else showMessage('Ouch!','Your spirit falters.',.7)}
   });
   for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.life-=dt;if(p.life<=0){particles.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=180*dt}
-  stones.forEach(s=>{if(!s.got&&Math.hypot(player.x-s.x,player.y-s.y)<55){s.got=true;collectSound();showMessage('Sunstone recovered','One of three ancient lights!',2)}});
+  stones.forEach(s=>{if(!s.got&&Math.hypot(player.x-s.x,player.y-s.y)<55){s.got=true;collectSound();const found=stones.filter(stone=>stone.got).length;document.getElementById('questText').textContent=`Find the Sunstones · ${found}/${stones.length}`;showMessage('Sunstone recovered',`${found} of ${stones.length} ancient lights recovered!`,2)}});
   if(stones.every(s=>s.got)&&!won){won=true;victorySound();showMessage('WHISPERWOOD IS SAVED','The old grove shines once more.',5);document.getElementById('questText').textContent='Grove restored'}
   for(let i=0;i<5;i++){let h=document.querySelectorAll('.heart')[i];h&&h.classList.toggle('empty',i>=player.health)}
 }
@@ -189,5 +190,5 @@ stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointer
 
 const attackBtn=document.getElementById('attackBtn'),dashBtn=document.getElementById('dashBtn');
 attackBtn.addEventListener('pointerdown',e=>{e.preventDefault();attack()},{passive:false});
-dashBtn.addEventListener('pointerdown',e=>{e.preventDefault();if(started&&!won)player.dash=.18},{passive:false});
+dashBtn.addEventListener('pointerdown',e=>{e.preventDefault();dash()},{passive:false});
 document.getElementById('startBtn').addEventListener('pointerdown',e=>e.stopPropagation());
