@@ -38,7 +38,26 @@ function update(dt){if(!started)return;let dx=(keys.d||keys.arrowright?1:0)-(key
 function render(){drawGround();drawRuins();rocks.forEach(r=>{let p=worldToScreen(r.x,r.y);if(p.x>-30&&p.x<W+30)ellipse(p.x,p.y,r.s,r.s*.7,'#7f866b')});trees.sort((a,b)=>a.y-b.y).forEach(drawTree);stones.forEach(drawStone);enemies.forEach(drawEnemy);drawPlayer();}
 function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 document.getElementById('startBtn').onclick=()=>{started=true;document.getElementById('start').classList.add('hide');showMessage('The forgotten path','Reach the three glowing Sunstones',3)};
-// touch controls
-let stickId=null,sx=0,sy=0;const stick=document.getElementById('stick'),knob=document.getElementById('stickKnob');stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);touchStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)touchStick(e)});stick.addEventListener('pointerup',()=>{stickId=null;sx=sy=0;knob.style.transform='translate(0,0)'});function touchStick(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),l=Math.hypot(dx,dy),m=Math.min(l,34);sx=dx/(l||1)*m/34;sy=dy/(l||1)*m/34;knob.style.transform=`translate(${sx*34}px,${sy*34}px)`}
-const oldKeys=keys;setInterval(()=>{if(stickId!==null){keys.d=sx>.25;keys.a=sx<-25||sx<-.25;keys.w=sy<-.25;keys.s=sy>.25}},30);
-document.getElementById('attackBtn').addEventListener('pointerdown',attack);document.getElementById('dashBtn').addEventListener('pointerdown',()=>{if(started)player.dash=.18});
+// Android / touch controls
+let stickId=null,sx=0,sy=0;
+const stick=document.getElementById('stick'),knob=document.getElementById('stickKnob');
+function clearTouchMove(){keys.d=false;keys.a=false;keys.w=false;keys.s=false}
+function touchStick(e){
+  if(stickId!==e.pointerId)return;
+  const r=stick.getBoundingClientRect();
+  const cx=r.left+r.width/2,cy=r.top+r.height/2;
+  const dx=e.clientX-cx,dy=e.clientY-cy;
+  const limit=r.width*.32,l=Math.hypot(dx,dy),scale=Math.min(l,limit)/(l||1);
+  sx=dx*scale/limit;sy=dy*scale/limit;
+  knob.style.transform=`translate(${sx*limit}px,${sy*limit}px)`;
+  keys.d=sx>.25;keys.a=sx<-.25;keys.w=sy<-.25;keys.s=sy>.25;
+}
+stick.addEventListener('pointerdown',e=>{e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(e.pointerId);touchStick(e)},{passive:false});
+stick.addEventListener('pointermove',e=>{e.preventDefault();touchStick(e)},{passive:false});
+function releaseStick(e){if(e&&e.pointerId!==stickId)return;stickId=null;sx=sy=0;knob.style.transform='translate(0,0)';clearTouchMove()}
+stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointercancel',releaseStick);
+
+const attackBtn=document.getElementById('attackBtn'),dashBtn=document.getElementById('dashBtn');
+attackBtn.addEventListener('pointerdown',e=>{e.preventDefault();attack()},{passive:false});
+dashBtn.addEventListener('pointerdown',e=>{e.preventDefault();if(started&&!won)player.dash=.18},{passive:false});
+document.getElementById('startBtn').addEventListener('pointerdown',e=>e.stopPropagation());
