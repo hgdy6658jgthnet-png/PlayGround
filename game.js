@@ -49,6 +49,12 @@ const grass=[];
 for(let i=0;i<260;i++)grass.push({x:(i*347+73)%world.w,y:(i*593+31)%world.h,s:3+(i%4),phase:i*.7});
 const trees=[];for(let i=0;i<90;i++){let x=(i*437)%world.w,y=(i*683)%world.h;if(Math.hypot(x-world.w/2,y-world.h/2)<260||y>1950)continue;trees.push({x,y,s:46+(i%5)*8,phase:i*.23});}
 const rocks=[];for(let i=0;i<45;i++)rocks.push({x:(i*311+90)%world.w,y:(i*521+140)%world.h,s:10+(i%4)*5,rot:i*.61});
+const renderQueue=[];
+trees.forEach(obj=>renderQueue.push({obj,type:'tree'}));
+rocks.forEach(obj=>renderQueue.push({obj,type:'rock'}));
+stones.forEach(obj=>renderQueue.push({obj,type:'stone'}));
+enemies.forEach(obj=>renderQueue.push({obj,type:'enemy'}));
+renderQueue.push({obj:player,type:'player'});
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
 function dash(){if(!started||won||player.dash>0||player.dashCooldown>0)return;initAudio();player.dash=.18;player.dashCooldown=.72;player.dashX=player.faceX;player.dashY=player.faceY}
 addEventListener('keydown',e=>{const key=e.key.toLowerCase();keys[key]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(key))e.preventDefault();if(key==='shift'&&!e.repeat)dash();if(e.key===' '||key==='z')attack()});
@@ -63,14 +69,14 @@ function drawGround(){
   // fine grass texture
   ctx.fillStyle='rgba(31,91,43,.16)';
   for(let i=0;i<170;i++){let wx=(i*193+cam.x*.3)%world.w,wy=(i*337+cam.y*.25)%world.h;let p=worldToScreen(wx,wy);if(p.x>-5&&p.x<W+5&&p.y>-5&&p.y<H+5){ctx.fillRect(p.x,p.y,1+(i%3),2+(i%2))}}
-  grass.forEach(g=>{let p=worldToScreen(g.x,g.y);if(p.x<-10||p.x>W+10||p.y<-10||p.y>H+10)return;ctx.strokeStyle=Math.floor(g.phase)%3?'rgba(50,116,51,.38)':'rgba(116,150,70,.45)';ctx.lineWidth=1;ctx.beginPath();let sway=Math.sin(performance.now*.001+g.phase)*1.5;ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo(p.x-2,p.y-g.s,p.x-4+sway,p.y-g.s*2);ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo(p.x+2,p.y-g.s,p.x+4+sway,p.y-g.s*1.7);ctx.stroke()});
+  grass.forEach(g=>{let p=worldToScreen(g.x,g.y);if(p.x<-10||p.x>W+10||p.y<-10||p.y>H+10)return;ctx.strokeStyle=Math.floor(g.phase)%3?'rgba(50,116,51,.38)':'rgba(116,150,70,.45)';ctx.lineWidth=1;ctx.beginPath();let sway=Math.sin(performance.now()*.001+g.phase)*1.5;ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo(p.x-2,p.y-g.s,p.x-4+sway,p.y-g.s*2);ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo(p.x+2,p.y-g.s,p.x+4+sway,p.y-g.s*1.7);ctx.stroke()});
   // river with depth and moving highlights
   let river=ctx.createLinearGradient(worldToScreen(180,0).x,0,worldToScreen(430,0).x,0);river.addColorStop(0,'#3e8b8e');river.addColorStop(.55,'#74b3aa');river.addColorStop(1,'#3b7777');
   ctx.fillStyle=river;ctx.beginPath();ctx.moveTo(worldToScreen(180,0).x,-100);
   for(let y=-100;y<H+200;y+=100){let a=worldToScreen(260+Math.sin(y*.02)*20,y).x,b=worldToScreen(350+Math.sin(y*.02)*20,y).x,c=worldToScreen(330+Math.sin(y*.015)*35,y).x;ctx.bezierCurveTo(a,y,b,y,c,y)}
   ctx.lineTo(worldToScreen(430,world.h).x,H+100);ctx.lineTo(worldToScreen(180,world.h).x,H+100);ctx.closePath();ctx.fill();
   ctx.globalAlpha=.55;ctx.strokeStyle='#d2e6c9';ctx.lineWidth=2;
-  for(let y=-80;y<H+100;y+=58){let w=worldToScreen(250+Math.sin((y+cam.y+performance.now*.025)*.02)*25,y+cam.y).x;ctx.beginPath();ctx.moveTo(w,y);ctx.quadraticCurveTo(w+45,y+8,w+90,y);ctx.stroke()}
+  for(let y=-80;y<H+100;y+=58){let w=worldToScreen(250+Math.sin((y+cam.y+performance.now()*.025)*.02)*25,y+cam.y).x;ctx.beginPath();ctx.moveTo(w,y);ctx.quadraticCurveTo(w+45,y+8,w+90,y);ctx.stroke()}
   ctx.globalAlpha=1;
   // worn path with soft edges
   ctx.strokeStyle='rgba(62,73,38,.24)';ctx.lineWidth=128;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(worldToScreen(1300,2200).x,worldToScreen(1300,2200).y);ctx.bezierCurveTo(worldToScreen(1200,1650).x,worldToScreen(1200,1650).y,worldToScreen(1320,1150).x,worldToScreen(1320,1150).y,worldToScreen(1450,600).x,worldToScreen(1450,600).y);ctx.bezierCurveTo(worldToScreen(1520,400).x,worldToScreen(1520,400).y,worldToScreen(2000,650).x,worldToScreen(2000,650).y,worldToScreen(2100,1000).x,worldToScreen(2100,1000).y);ctx.stroke();
@@ -80,7 +86,7 @@ function drawGround(){
 function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()}
 function drawTree(t){
   let p=worldToScreen(t.x,t.y);if(p.x<-120||p.x>W+120||p.y<-120||p.y>H+120)return;
-  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.sin(performance.now*.00035+t.phase)*.008);
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.sin(performance.now()*.00035+t.phase)*.008);
   ellipse(18,24,t.s*.82,t.s*.24,'rgba(20,45,27,.28)');
   let trunk=ctx.createLinearGradient(-8,-t.s*.7,10,10);trunk.addColorStop(0,'#8a633b');trunk.addColorStop(.5,'#5d402a');trunk.addColorStop(1,'#39291e');ctx.fillStyle=trunk;
   ctx.beginPath();ctx.moveTo(-9,-t.s*.7);ctx.lineTo(-5,16);ctx.lineTo(8,16);ctx.lineTo(6,-t.s*.72);ctx.closePath();ctx.fill();
@@ -88,10 +94,10 @@ function drawTree(t){
   ellipse(-t.s*.35,-t.s*.62,t.s*.5,t.s*.48,'#376d3d');ellipse(t.s*.32,-t.s*.59,t.s*.52,t.s*.5,'#477f45');ellipse(-t.s*.05,-t.s*.92,t.s*.58,t.s*.52,'#5f9650');ellipse(-t.s*.2,-t.s*.38,t.s*.48,t.s*.42,'#65964d');ellipse(t.s*.28,-t.s*.35,t.s*.42,t.s*.38,'#4d8342');
   ctx.restore();
 }
-function drawRuins(){let cx=1450,cy=650,p=worldToScreen(cx,cy);if(p.x<-300||p.x>W+300)return;ellipse(p.x,p.y+95,220,55,'rgba(30,65,38,.25)');ctx.fillStyle='#a79b75';ctx.fillRect(p.x-170,p.y-10,340,65);ctx.fillStyle='#c2b789';ctx.fillRect(p.x-155,p.y-28,310,30);ctx.fillStyle='#827b61';for(let i=-2;i<=2;i++){ctx.fillRect(p.x+i*58-16,p.y+55,32,95);ctx.fillStyle='#b6aa82';ctx.fillRect(p.x+i*58-22,p.y+45,44,18);ctx.fillStyle='#827b61'}ctx.fillStyle='#5c6b45';ctx.fillRect(p.x-145,p.y+48,290,18);ctx.fillStyle='#d9c56f';ellipse(p.x,p.y-75,14+Math.sin(performance.now*.003)*3,18,'#f7df86');ellipse(p.x,p.y-75,24,24,'rgba(255,220,100,.12)')}
-function drawStone(s){if(s.got)return;let p=worldToScreen(s.x,s.y);if(p.x<-50||p.x>W+50)return;let bob=Math.sin(performance.now*.004+s.x)*5;ellipse(p.x,p.y+12,20,7,'rgba(20,60,35,.25)');ctx.fillStyle='#79dcc4';ctx.beginPath();ctx.moveTo(p.x,p.y-28+bob);ctx.lineTo(p.x+12,p.y-10+bob);ctx.lineTo(p.x+5,p.y+13+bob);ctx.lineTo(p.x-8,p.y+10+bob);ctx.lineTo(p.x-13,p.y-12+bob);ctx.closePath();ctx.fill();ctx.strokeStyle='#b8fff0';ctx.lineWidth=2;ctx.stroke()}
+function drawRuins(){let cx=1450,cy=650,p=worldToScreen(cx,cy);if(p.x<-300||p.x>W+300)return;ellipse(p.x,p.y+95,220,55,'rgba(30,65,38,.25)');ctx.fillStyle='#a79b75';ctx.fillRect(p.x-170,p.y-10,340,65);ctx.fillStyle='#c2b789';ctx.fillRect(p.x-155,p.y-28,310,30);ctx.fillStyle='#827b61';for(let i=-2;i<=2;i++){ctx.fillRect(p.x+i*58-16,p.y+55,32,95);ctx.fillStyle='#b6aa82';ctx.fillRect(p.x+i*58-22,p.y+45,44,18);ctx.fillStyle='#827b61'}ctx.fillStyle='#5c6b45';ctx.fillRect(p.x-145,p.y+48,290,18);ctx.fillStyle='#d9c56f';ellipse(p.x,p.y-75,14+Math.sin(performance.now()*.003)*3,18,'#f7df86');ellipse(p.x,p.y-75,24,24,'rgba(255,220,100,.12)')}
+function drawStone(s){if(s.got)return;let p=worldToScreen(s.x,s.y);if(p.x<-50||p.x>W+50||p.y<-50||p.y>H+50)return;let bob=Math.sin(performance.now()*.004+s.x)*5;ellipse(p.x,p.y+12,20,7,'rgba(20,60,35,.25)');const glow=ctx.createRadialGradient(p.x,p.y-8+bob,2,p.x,p.y-8+bob,42);glow.addColorStop(0,'rgba(154,255,221,.34)');glow.addColorStop(1,'rgba(120,230,200,0)');ctx.fillStyle=glow;ctx.fillRect(p.x-42,p.y-50+bob,84,84);ctx.save();ctx.shadowColor='#9fffe0';ctx.shadowBlur=12;ctx.fillStyle='#79dcc4';ctx.beginPath();ctx.moveTo(p.x,p.y-28+bob);ctx.lineTo(p.x+12,p.y-10+bob);ctx.lineTo(p.x+5,p.y+13+bob);ctx.lineTo(p.x-8,p.y+10+bob);ctx.lineTo(p.x-13,p.y-12+bob);ctx.closePath();ctx.fill();ctx.strokeStyle='#d2fff5';ctx.lineWidth=2;ctx.stroke();ctx.restore()}
 function drawPlayer(){
-  let p=worldToScreen(player.x,player.y),step=Math.sin(performance.now*.012)*(player.vx||player.vy?3:0);
+  let p=worldToScreen(player.x,player.y),step=Math.sin(performance.now()*.012)*(player.vx||player.vy?3:0);
   ellipse(p.x,p.y+20,30,10,'rgba(10,28,19,.48)');
   if(player.dash>0){ellipse(p.x-player.vx*.08,p.y-player.vy*.08+18,24,7,'rgba(220,210,155,.18)')}
   ctx.save();ctx.translate(p.x,p.y+step*.15);ctx.rotate(player.a);
@@ -126,7 +132,7 @@ function drawEnemy(e){
   if(p.x<-60||p.x>W+60)return;
   ellipse(p.x,p.y+20,26,9,'rgba(24,31,20,.42)');
   ctx.save();ctx.translate(p.x,p.y);
-  if(e.flash>0)ctx.rotate(Math.sin(performance.now*.06)*.06);
+  if(e.flash>0)ctx.rotate(Math.sin(performance.now()*.06)*.06);
   ctx.fillStyle=e.flash>0?'#d9c7c9':'#6b3d68';
   ctx.beginPath();ctx.moveTo(-20,12);ctx.quadraticCurveTo(-23,-25,0,-38);ctx.quadraticCurveTo(23,-25,20,12);ctx.closePath();ctx.fill();
   ctx.fillStyle='#e6d96e';ctx.beginPath();ctx.arc(-7,-18,3,0,7);ctx.arc(7,-18,3,0,7);ctx.fill();
@@ -161,11 +167,16 @@ function update(dt){if(!started)return;let dx=(keys.d||keys.arrowright?1:0)-(key
 }
 function render(){
   drawGround();drawRuins();
-  rocks.forEach(r=>{let p=worldToScreen(r.x,r.y);if(p.x>-30&&p.x<W+30)ellipse(p.x,p.y,r.s,r.s*.7,'#7f866b')});
-  trees.sort((a,b)=>a.y-b.y).forEach(drawTree);
-  stones.forEach(drawStone);enemies.forEach(drawEnemy);
+  renderQueue.sort((a,b)=>a.obj.y-b.obj.y);
+  renderQueue.forEach(item=>{
+    const o=item.obj;
+    if(item.type==='tree')drawTree(o);
+    else if(item.type==='stone')drawStone(o);
+    else if(item.type==='enemy')drawEnemy(o);
+    else if(item.type==='player')drawPlayer();
+    else{const p=worldToScreen(o.x,o.y);if(p.x>-30&&p.x<W+30){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(o.rot);ellipse(0,0,o.s,o.s*.7,'#7f866b');ctx.restore()}}
+  });
   particles.forEach(p=>{let s=worldToScreen(p.x,p.y);ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(s.x,s.y,3,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});
-  drawPlayer();
 }
 function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 document.getElementById('startBtn').onclick=()=>{initAudio();tone(330,.35,'triangle',.11,0,495);started=true;document.getElementById('start').classList.add('hide');showMessage('The forgotten path','Reach the three glowing Sunstones',3)};
