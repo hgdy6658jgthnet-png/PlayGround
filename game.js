@@ -25,6 +25,7 @@ function swordSound(){tone(220,.09,'triangle',.16,0,680);tone(540,.08,'sine',.06
 function collectSound(){tone(440,.18,'triangle',.14,0,660);tone(660,.22,'sine',.12,.12,880);tone(880,.28,'triangle',.09,.24,1320)}
 function hurtSound(){tone(150,.22,'sawtooth',.13,0,70);tone(95,.16,'square',.05,.06,55)}
 function enemySound(){tone(180,.12,'triangle',.08,0,75)}
+function enemyHitSound(){tone(210,.12,'square',.09,0,130);tone(520,.08,'triangle',.05,.03,280)}
 function victorySound(){[392,494,587,784].forEach((f,i)=>tone(f,.55,'triangle',.12,i*.16,i*.16+440))}
 function stepSound(){if(!audio.ctx||audio.muted)return;tone(72,.055,'sine',.035,0,48)}
 
@@ -36,7 +37,13 @@ const cam={x:0,y:0};
 const player={x:1300,y:1750,r:18,a:0,vx:0,vy:0,attack:0,dash:0,health:5,inv:0};
 const keys={};
 const stones=[{x:720,y:430,got:false},{x:1840,y:560,got:false},{x:2050,y:1550,got:false}];
-const enemies=[{x:900,y:1250,hp:3,r:22,alive:true},{x:1650,y:1180,hp:3,r:22,alive:true},{x:1780,y:1450,hp:3,r:22,alive:true},{x:1200,y:820,hp:3,r:22,alive:true}];
+const enemies=[
+  {x:900,y:1250,hp:3,maxHp:3,r:22,alive:true,hit:0,flash:0},
+  {x:1650,y:1180,hp:3,maxHp:3,r:22,alive:true,hit:0,flash:0},
+  {x:1780,y:1450,hp:3,maxHp:3,r:22,alive:true,hit:0,flash:0},
+  {x:1200,y:820,hp:3,maxHp:3,r:22,alive:true,hit:0,flash:0}
+];
+const particles=[];
 const trees=[];for(let i=0;i<90;i++){let x=(i*437)%world.w,y=(i*683)%world.h;if(Math.hypot(x-world.w/2,y-world.h/2)<260||y>1950)continue;trees.push({x,y,s:46+(i%5)*8});}
 const rocks=[];for(let i=0;i<45;i++)rocks.push({x:(i*311+90)%world.w,y:(i*521+140)%world.h,s:10+(i%4)*5});
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
@@ -86,15 +93,53 @@ function drawPlayer(){
   if(player.attack>0){ctx.rotate(player.attack*.9-.45);ctx.fillStyle='#dfe2dc';ctx.beginPath();ctx.moveTo(18,-4);ctx.lineTo(66,-4);ctx.lineTo(72,0);ctx.lineTo(66,4);ctx.lineTo(18,4);ctx.closePath();ctx.fill();ctx.fillStyle='#e4b94f';ctx.fillRect(14,-8,12,16);ctx.fillStyle='#4b1b20';ctx.fillRect(10,-3,8,6)}
   ctx.restore();
 }
-function drawEnemy(e){if(!e.alive)return;let p=worldToScreen(e.x,e.y);if(p.x<-60||p.x>W+60)return;ellipse(p.x,p.y+20,26,9,'rgba(30,35,20,.32)');ctx.fillStyle='#6b3d68';ctx.beginPath();ctx.moveTo(p.x-20,p.y+12);ctx.quadraticCurveTo(p.x-23,p.y-25,p.x,p.y-38);ctx.quadraticCurveTo(p.x+23,p.y-25,p.x+20,p.y+12);ctx.closePath();ctx.fill();ctx.fillStyle='#e6d96e';ctx.beginPath();ctx.arc(p.x-7,p.y-18,3,0,7);ctx.arc(p.x+7,p.y-18,3,0,7);ctx.fill();ctx.fillStyle='#3a2c42';ctx.fillRect(p.x-13,p.y-3,26,5)}
+function drawEnemy(e){
+  if(!e.alive)return;
+  let p=worldToScreen(e.x,e.y);
+  if(p.x<-60||p.x>W+60)return;
+  ellipse(p.x,p.y+20,26,9,'rgba(30,35,20,.32)');
+  ctx.save();ctx.translate(p.x,p.y);
+  if(e.flash>0)ctx.rotate(Math.sin(performance.now*.06)*.06);
+  ctx.fillStyle=e.flash>0?'#d9c7c9':'#6b3d68';
+  ctx.beginPath();ctx.moveTo(-20,12);ctx.quadraticCurveTo(-23,-25,0,-38);ctx.quadraticCurveTo(23,-25,20,12);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#e6d96e';ctx.beginPath();ctx.arc(-7,-18,3,0,7);ctx.arc(7,-18,3,0,7);ctx.fill();
+  ctx.fillStyle='#3a2c42';ctx.fillRect(-13,-3,26,5);
+  if(e.maxHp-e.hp>0){ctx.strokeStyle='#b63e50';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-10,-26);ctx.lineTo(-3,-18);ctx.lineTo(-7,-10);ctx.stroke();}
+  ctx.restore();
+  if(e.hp<e.maxHp){
+    ctx.fillStyle='rgba(20,25,20,.65)';ctx.fillRect(p.x-24,p.y-50,48,5);
+    ctx.fillStyle='#d95b63';ctx.fillRect(p.x-24,p.y-50,48*(e.hp/e.maxHp),5);
+  }
+}
 function update(dt){if(!started)return;let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;let speed=keys.shift?260:170;if(player.dash>0){speed=430;player.dash-=dt}player.vx=dx*speed;player.vy=dy*speed;let nx=player.x+player.vx*dt,ny=player.y+player.vy*dt;if(nx>260&&nx<world.w-260)player.x=nx;if(ny>250&&ny<world.h-180)player.y=ny;if(dx||dy){player.a=Math.atan2(dy,dx)+Math.PI/2;if(performance.now()>audio.stepAt){stepSound();audio.stepAt=performance.now()+ (keys.shift?210:300)}}player.attack=Math.max(0,player.attack-dt);player.inv=Math.max(0,player.inv-dt);
   cam.x+=(player.x-W*.5-cam.x)*.08;cam.y+=(player.y-H*.58-cam.y)*.08;cam.x=Math.max(0,Math.min(world.w-W,cam.x));cam.y=Math.max(0,Math.min(world.h-H,cam.y));
-  enemies.forEach(e=>{if(!e.alive)return;let ex=player.x-e.x,ey=player.y-e.y,l=Math.hypot(ex,ey);if(l<230&&l>35){e.x+=ex/l*55*dt;e.y+=ey/l*55*dt}if(player.attack>0&&l<58){e.hp-=.035;if(e.hp<=0){e.alive=false;enemySound()}}if(l<38&&player.inv<=0){player.health--;player.inv=1.2;hurtSound();player.x-=ex/l*70;player.y-=ey/l*70;if(player.health<=0){player.health=5;player.x=1300;player.y=1750;showMessage('The grove remembers','A second chance rises...')}else showMessage('Ouch!','Your spirit falters.',.7)}});
+  enemies.forEach(e=>{
+    if(!e.alive)return;
+    e.hit=Math.max(0,e.hit-dt);e.flash=Math.max(0,e.flash-dt);
+    let ex=player.x-e.x,ey=player.y-e.y,l=Math.hypot(ex,ey);
+    if(l<230&&l>35){e.x+=ex/l*55*dt;e.y+=ey/l*55*dt}
+    if(player.attack>0&&l<58&&e.hit<=0){
+      e.hit=.28;e.flash=.18;e.hp--;
+      e.x-=ex/l*26;e.y-=ey/l*26;
+      enemyHitSound();
+      for(let i=0;i<7;i++){particles.push({x:e.x+(Math.random()-.5)*18,y:e.y-12+(Math.random()-.5)*18,vx:(Math.random()-.5)*130,vy:-30-Math.random()*100,life:.45,max:.45,color:i%2?'#d95b63':'#e9d6aa'})}
+      if(e.hp<=0){e.alive=false;enemySound();showMessage('Shadow dispersed','The enemy is defeated!',.7)}
+    }
+    if(l<38&&player.inv<=0){player.health--;player.inv=1.2;hurtSound();player.x-=ex/l*70;player.y-=ey/l*70;if(player.health<=0){player.health=5;player.x=1300;player.y=1750;showMessage('The grove remembers','A second chance rises...')}else showMessage('Ouch!','Your spirit falters.',.7)}
+  });
+  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.life-=dt;if(p.life<=0){particles.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=180*dt}
   stones.forEach(s=>{if(!s.got&&Math.hypot(player.x-s.x,player.y-s.y)<55){s.got=true;collectSound();showMessage('Sunstone recovered','One of three ancient lights!',2)}});
   if(stones.every(s=>s.got)&&!won){won=true;victorySound();showMessage('WHISPERWOOD IS SAVED','The old grove shines once more.',5);document.getElementById('questText').textContent='Grove restored'}
   for(let i=0;i<5;i++){let h=document.querySelectorAll('.heart')[i];h&&h.classList.toggle('empty',i>=player.health)}
 }
-function render(){drawGround();drawRuins();rocks.forEach(r=>{let p=worldToScreen(r.x,r.y);if(p.x>-30&&p.x<W+30)ellipse(p.x,p.y,r.s,r.s*.7,'#7f866b')});trees.sort((a,b)=>a.y-b.y).forEach(drawTree);stones.forEach(drawStone);enemies.forEach(drawEnemy);drawPlayer();}
+function render(){
+  drawGround();drawRuins();
+  rocks.forEach(r=>{let p=worldToScreen(r.x,r.y);if(p.x>-30&&p.x<W+30)ellipse(p.x,p.y,r.s,r.s*.7,'#7f866b')});
+  trees.sort((a,b)=>a.y-b.y).forEach(drawTree);
+  stones.forEach(drawStone);enemies.forEach(drawEnemy);
+  particles.forEach(p=>{let s=worldToScreen(p.x,p.y);ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(s.x,s.y,3,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});
+  drawPlayer();
+}
 function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 document.getElementById('startBtn').onclick=()=>{initAudio();tone(330,.35,'triangle',.11,0,495);started=true;document.getElementById('start').classList.add('hide');showMessage('The forgotten path','Reach the three glowing Sunstones',3)};
 // Android / touch controls
