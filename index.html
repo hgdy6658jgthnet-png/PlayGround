@@ -1,65 +1,68 @@
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="ltr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#102718" />
-  <meta name="description" content="A tiny original fantasy adventure through the Whisperwood grove." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1" />
+  <meta name="theme-color" content="#090b12" />
+  <meta name="description" content="Duskroot: a fast, atmospheric action adventure." />
   <link rel="icon" href="data:," />
-  <title>Whisperwood Quest</title>
+  <title>Duskroot</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <canvas id="game" aria-label="Whisperwood fantasy adventure game"></canvas>
-  <div id="vignette" aria-hidden="true"></div>
+  <canvas id="game" aria-label="Duskroot action adventure"></canvas>
+  <div id="grain" aria-hidden="true"></div>
 
-  <div id="hud" aria-live="polite">
-    <div id="brand"><span id="brandLeaf">◆</span><span>WHISPERWOOD</span></div>
+  <div id="hud">
+    <div class="brand"><span class="brandMark">△</span><span>DUSKROOT</span></div>
     <div id="health" aria-label="Health"></div>
-    <div id="dashMeter"><span>DASH</span><i><b id="dashFill"></b></i></div>
+    <div class="meter"><span>DRIFT</span><i><b id="dashFill"></b></i></div>
   </div>
-  <button id="pauseBtn" aria-label="Pause game" title="Pause (Escape)">Ⅱ</button>
-  <button id="soundBtn" aria-label="Mute sound" title="Mute sound">♫</button>
+
+  <button id="pauseBtn" aria-label="Pause game" title="Pause">Ⅱ</button>
+  <button id="soundBtn" aria-label="Mute sound" title="Mute sound">♪</button>
 
   <div id="quest">
-    <div class="questIcon">◆</div>
-    <div><small>QUEST</small><strong id="questText">Find the Sunstones · 0/3</strong></div>
+    <div class="questRing"><b id="questCount">0</b><span>/3</span></div>
+    <div><small>SHARD HUNT</small><strong id="questText">Recover the moon shards</strong></div>
   </div>
-  <div id="bossHud" aria-live="polite"><div><span>GROVE GUARDIAN</span><b id="bossValue">8 / 8</b></div><i><b id="bossFill"></b></i></div>
-  <div id="prompt"><span id="promptKey">E</span><span id="promptText">Interact</span></div>
-  <div id="message"><div id="messageTitle"></div><div id="messageText"></div></div>
+  <div id="bossHud"><div><span id="bossName">THE HOLLOW WARDEN</span><b id="bossValue">12 / 12</b></div><i><b id="bossFill"></b></i></div>
+
+  <div id="message"><strong id="messageTitle"></strong><span id="messageText"></span></div>
 
   <div id="start" role="dialog" aria-modal="true" aria-labelledby="startTitle">
-    <div class="startCard">
-      <div class="sigil">◆</div>
-      <h1 id="startTitle">WHISPERWOOD</h1>
-      <p>THE SUNSTONE AWAKENS</p>
-      <p class="story">A shadow has taken root in the old grove. Recover three Sunstones and face the guardian to bring back the dawn.</p>
-      <button id="startBtn">BEGIN QUEST</button>
-      <button id="continueBtn" class="titleAction" hidden>CONTINUE JOURNEY</button>
-      <button id="newGameBtn" class="titleAction hidden">START A NEW JOURNEY</button>
-      <div class="controls">WASD / ARROWS to move · SHIFT / SPACE to dash / attack · ESC to pause</div>
+    <section class="titlePanel">
+      <div class="eyebrow"><span></span> NIGHTFALL // 03 <span></span></div>
+      <h1 id="startTitle">DUSK<span>ROOT</span></h1>
+      <p class="subtitle">BREAK THE SEAL</p>
+      <p class="story">The moon has fractured. Cross the Hollow Basin, claim three shards, then break the Warden before the darkness takes root.</p>
+      <div class="actions">
+        <button id="startBtn">ENTER THE BASIN</button>
+        <button id="continueBtn" class="secondary" hidden>CONTINUE</button>
+        <button id="newGameBtn" class="secondary hidden">NEW RUN</button>
+      </div>
+      <div class="controls"><b>MOVE</b> WASD / ARROWS &nbsp; <b>STRIKE</b> J / SPACE &nbsp; <b>DRIFT</b> SHIFT</div>
       <div id="bestRun"></div>
-    </div>
+    </section>
   </div>
 
   <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="startCard modalCard">
-      <div class="sigil">◆</div>
+    <section class="modalPanel">
+      <div class="modalGlyph">△</div>
       <h2 id="modalTitle">PAUSED</h2>
-      <p id="modalText">Take a breath, traveler.</p>
+      <p id="modalText">The hollow waits.</p>
       <div class="modalActions">
         <button id="resumeBtn">RESUME</button>
-        <button id="restartBtn" class="secondary">RESTART JOURNEY</button>
-        <button id="titleBtn" class="secondary">RETURN TO TITLE</button>
+        <button id="restartBtn" class="secondary">RESTART</button>
+        <button id="titleBtn" class="secondary">RETURN</button>
       </div>
-    </div>
+    </section>
   </div>
 
   <div id="touch" aria-label="Touch controls">
     <div id="stick" aria-label="Movement joystick"><div id="stickKnob"></div></div>
-    <button class="touchBtn" id="attackBtn" aria-label="Attack" title="Attack">⚔</button>
-    <button class="touchBtn small" id="dashBtn" aria-label="Dash" title="Dash">»</button>
+    <button class="touchBtn" id="attackBtn" aria-label="Attack">✦</button>
+    <button class="touchBtn small" id="dashBtn" aria-label="Drift">↯</button>
   </div>
 
   <script src="game.js"></script>
