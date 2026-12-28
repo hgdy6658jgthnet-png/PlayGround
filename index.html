@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Whisperwood Quest</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="vignette"></div>
+
+  <div id="hud">
+    <div id="brand"><span id="brandLeaf">◆</span><span>WHISPERWOOD</span></div>
+    <div id="health"><span class="heart">♥</span><span class="heart">♥</span><span class="heart">♥</span><span class="heart">♥</span><span class="heart">♥</span></div>
+  </div>
+
+  <div id="quest">
+    <div class="questIcon">◆</div>
+    <div><small>QUEST</small><strong id="questText">Find the Sunstone</strong></div>
+  </div>
+
+  <div id="prompt"><span id="promptKey">E</span><span id="promptText">Search ruins</span></div>
+  <div id="message"><div id="messageTitle"></div><div id="messageText"></div></div>
+
+  <div id="start">
+    <div class="startCard">
+      <div class="sigil">◆</div>
+      <h1>WHISPERWOOD</h1>
+      <p>THE SUNSTONE AWAKENS</p>
+      <button id="startBtn">BEGIN QUEST</button>
+      <div class="controls">WASD / ARROWS to move · SHIFT to dash · SPACE to attack · E to interact</div>
+    </div>
+  </div>
+
+  <div id="touch">
+    <div id="stick"><div id="stickKnob"></div></div>
+    <button class="touchBtn" id="attackBtn">⚔</button>
+    <button class="touchBtn small" id="dashBtn">»</button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
