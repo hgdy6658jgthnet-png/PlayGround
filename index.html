@@ -3,41 +3,63 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#102718" />
+  <meta name="description" content="A tiny original fantasy adventure through the Whisperwood grove." />
+  <link rel="icon" href="data:," />
   <title>Whisperwood Quest</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <canvas id="game"></canvas>
-  <div id="vignette"></div>
+  <canvas id="game" aria-label="Whisperwood fantasy adventure game"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
 
-  <div id="hud">
+  <div id="hud" aria-live="polite">
     <div id="brand"><span id="brandLeaf">◆</span><span>WHISPERWOOD</span></div>
-    <div id="health"><span class="heart">♥</span><span class="heart">♥</span><span class="heart">♥</span><span class="heart">♥</span><span class="heart">♥</span></div>
+    <div id="health" aria-label="Health"></div>
+    <div id="dashMeter"><span>DASH</span><i><b id="dashFill"></b></i></div>
   </div>
-  <button id="soundBtn" aria-label="Mute sound">♫</button>
+  <button id="pauseBtn" aria-label="Pause game" title="Pause (Escape)">Ⅱ</button>
+  <button id="soundBtn" aria-label="Mute sound" title="Mute sound">♫</button>
 
   <div id="quest">
     <div class="questIcon">◆</div>
-    <div><small>QUEST</small><strong id="questText">Find the Sunstone</strong></div>
+    <div><small>QUEST</small><strong id="questText">Find the Sunstones · 0/3</strong></div>
   </div>
-
-  <div id="prompt"><span id="promptKey">E</span><span id="promptText">Search ruins</span></div>
+  <div id="bossHud" aria-live="polite"><div><span>GROVE GUARDIAN</span><b id="bossValue">8 / 8</b></div><i><b id="bossFill"></b></i></div>
+  <div id="prompt"><span id="promptKey">E</span><span id="promptText">Interact</span></div>
   <div id="message"><div id="messageTitle"></div><div id="messageText"></div></div>
 
-  <div id="start">
+  <div id="start" role="dialog" aria-modal="true" aria-labelledby="startTitle">
     <div class="startCard">
       <div class="sigil">◆</div>
-      <h1>WHISPERWOOD</h1>
+      <h1 id="startTitle">WHISPERWOOD</h1>
       <p>THE SUNSTONE AWAKENS</p>
+      <p class="story">A shadow has taken root in the old grove. Recover three Sunstones and face the guardian to bring back the dawn.</p>
       <button id="startBtn">BEGIN QUEST</button>
-      <div class="controls">WASD / ARROWS to move · SHIFT to dash · SPACE to attack · E to interact</div>
+      <button id="continueBtn" class="titleAction" hidden>CONTINUE JOURNEY</button>
+      <button id="newGameBtn" class="titleAction hidden">START A NEW JOURNEY</button>
+      <div class="controls">WASD / ARROWS to move · SHIFT / SPACE to dash / attack · ESC to pause</div>
+      <div id="bestRun"></div>
     </div>
   </div>
 
-  <div id="touch">
-    <div id="stick"><div id="stickKnob"></div></div>
-    <button class="touchBtn" id="attackBtn">⚔</button>
-    <button class="touchBtn small" id="dashBtn">»</button>
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="startCard modalCard">
+      <div class="sigil">◆</div>
+      <h2 id="modalTitle">PAUSED</h2>
+      <p id="modalText">Take a breath, traveler.</p>
+      <div class="modalActions">
+        <button id="resumeBtn">RESUME</button>
+        <button id="restartBtn" class="secondary">RESTART JOURNEY</button>
+        <button id="titleBtn" class="secondary">RETURN TO TITLE</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="touch" aria-label="Touch controls">
+    <div id="stick" aria-label="Movement joystick"><div id="stickKnob"></div></div>
+    <button class="touchBtn" id="attackBtn" aria-label="Attack" title="Attack">⚔</button>
+    <button class="touchBtn small" id="dashBtn" aria-label="Dash" title="Dash">»</button>
   </div>
 
   <script src="game.js"></script>

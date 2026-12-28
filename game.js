@@ -20,7 +20,9 @@ function startAmbience(){
   const osc1=ctx.createOscillator(),osc2=ctx.createOscillator();osc1.type='sine';osc2.type='triangle';osc1.frequency.value=110;osc2.frequency.value=164.8;
   osc1.connect(filter);osc2.connect(filter);filter.connect(gain);gain.connect(audio.master);osc1.start();osc2.start();audio.ambience={osc1,osc2,gain};
 }
-function setMuted(muted){audio.muted=muted;const btn=document.getElementById('soundBtn');btn.classList.toggle('muted',muted);btn.textContent=muted?'♪':'♫';btn.setAttribute('aria-label',muted?'Unmute sound':'Mute sound');if(audio.master)audio.master.gain.setTargetAtValueAtTime(muted?0:.28,audio.ctx.currentTime,.03)}
+function setMuted(muted){audio.muted=muted;try{localStorage.setItem('ww_muted',String(muted))}catch{}const btn=document.getElementById('soundBtn');btn.classList.toggle('muted',muted);btn.textContent=muted?'♪':'♫';btn.setAttribute('aria-label',muted?'Unmute sound':'Mute sound');if(audio.master)audio.master.gain.setTargetAtTime(muted?0:.28,audio.ctx.currentTime,.03)}
+try{audio.muted=localStorage.getItem('ww_muted')==='true'}catch{}
+setMuted(audio.muted);
 function swordSound(){tone(220,.09,'triangle',.16,0,680);tone(540,.08,'sine',.06,.04,220)}
 function collectSound(){tone(440,.18,'triangle',.14,0,660);tone(660,.22,'sine',.12,.12,880);tone(880,.28,'triangle',.09,.24,1320)}
 function hurtSound(){tone(150,.22,'sawtooth',.13,0,70);tone(95,.16,'square',.05,.06,55)}
@@ -31,17 +33,21 @@ function stepSound(){if(!audio.ctx||audio.muted)return;tone(72,.055,'sine',.035,
 
 document.getElementById('soundBtn').addEventListener('click',()=>{initAudio();setMuted(!audio.muted)});
 
-let W,H,DPR=1,last=0,started=false,won=false;
+let W,H,DPR=1,last=0,started=false,won=false,gameState='title',runStartedAt=0,elapsed=0,lastSaveAt=0,lastRegion='';
+const SAVE_KEY='whisperwood.save.v2';
+let savedRun=null;
+try{savedRun=JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch{savedRun=null}
 const world={w:2600,h:2200};
 const cam={x:0,y:0};
-const player={x:1300,y:1750,r:18,a:0,vx:0,vy:0,faceX:0,faceY:-1,attack:0,dash:0,dashCooldown:0,dashX:0,dashY:-1,health:5,inv:0};
+const player={x:1300,y:1750,r:18,a:0,vx:0,vy:0,faceX:0,faceY:-1,attack:0,attackId:0,attackPower:1,dash:0,dashCooldown:0,dashCooldownMax:.72,dashX:0,dashY:-1,health:5,maxHealth:5,inv:0};
 const keys={};
 const stones=[{x:720,y:430,got:false},{x:1840,y:560,got:false},{x:2050,y:1550,got:false}];
 const enemies=[
-  {x:900,y:1250,hp:3,maxHp:3,r:22,alive:true,hit:0,flash:0},
-  {x:1650,y:1180,hp:3,maxHp:3,r:22,alive:true,hit:0,flash:0},
-  {x:1780,y:1450,hp:3,maxHp:3,r:22,alive:true,hit:0,flash:0},
-  {x:1200,y:820,hp:3,maxHp:3,r:22,alive:true,hit:0,flash:0}
+  {x:900,y:1250,hp:3,maxHp:3,r:22,kind:'wisp',speed:76,alive:true,hit:0,flash:0},
+  {x:1650,y:1180,hp:4,maxHp:4,r:25,kind:'brute',speed:38,alive:true,hit:0,flash:0},
+  {x:1780,y:1450,hp:2,maxHp:2,r:19,kind:'wisp',speed:82,alive:true,hit:0,flash:0},
+  {x:1200,y:820,hp:3,maxHp:3,r:22,kind:'shade',speed:58,alive:true,hit:0,flash:0},
+  {x:1450,y:650,hp:8,maxHp:8,r:34,kind:'guardian',speed:34,alive:true,hit:0,flash:0,awake:false}
 ];
 const particles=[];
 const dust=[];
@@ -56,11 +62,24 @@ stones.forEach(obj=>renderQueue.push({obj,type:'stone'}));
 enemies.forEach(obj=>renderQueue.push({obj,type:'enemy'}));
 renderQueue.push({obj:player,type:'player'});
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
-function dash(){if(!started||won||player.dash>0||player.dashCooldown>0)return;initAudio();player.dash=.18;player.dashCooldown=.72;player.dashX=player.faceX;player.dashY=player.faceY}
-addEventListener('keydown',e=>{const key=e.key.toLowerCase();keys[key]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(key))e.preventDefault();if(key==='shift'&&!e.repeat)dash();if(e.key===' '||key==='z')attack()});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-function attack(){if(!started||won||player.attack>0)return;initAudio();player.attack=.32;swordSound();showMessage('Sword','Cut through shadow and thorn!',.45)}
+function dash(){if(gameState!=='running'||player.dash>0||player.dashCooldown>0)return;initAudio();player.dash=.18;player.dashCooldown=player.dashCooldownMax;player.dashX=player.faceX;player.dashY=player.faceY}
+addEventListener('keydown',e=>{const key=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(key))e.preventDefault();if(key==='escape'){togglePause();return}if(gameState!=='running')return;keys[key]=true;if(key==='shift'&&!e.repeat)dash();if(key===' '||key==='z'||key==='j')attack()});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+function attack(){if(gameState!=='running'||player.attack>0)return;initAudio();player.attack=.32;player.attackId++;swordSound();}
 function showMessage(title,text,dur=1.8){const m=document.getElementById('message');document.getElementById('messageTitle').textContent=title;document.getElementById('messageText').textContent=text;m.classList.add('show');clearTimeout(showMessage.t);showMessage.t=setTimeout(()=>m.classList.remove('show'),dur*1000)}
+function formatTime(seconds){const total=Math.max(0,Math.floor(seconds));return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`}
+function refreshHud(){const health=document.getElementById('health');health.replaceChildren();for(let i=0;i<player.maxHealth;i++){const heart=document.createElement('span');heart.className='heart'+(i>=player.health?' empty':'');heart.textContent='♥';health.append(heart)}document.getElementById('dashFill').style.transform=`scaleX(${1-player.dashCooldown/player.dashCooldownMax})`;document.getElementById('questText').textContent=stones.every(s=>s.got)?'Defeat the Grove Guardian':`Find the Sunstones · ${stones.filter(s=>s.got).length}/${stones.length}`;const boss=enemies.find(e=>e.kind==='guardian');document.getElementById('bossHud').classList.toggle('show',!!(boss&&boss.awake&&boss.alive));if(boss){document.getElementById('bossValue').textContent=`${Math.max(0,boss.hp)} / ${boss.maxHp}`;document.getElementById('bossFill').style.width=`${Math.max(0,boss.hp/boss.maxHp)*100}%`}}
+function setModal(title,text,showResume){document.getElementById('modalTitle').textContent=title;document.getElementById('modalText').textContent=text;document.getElementById('resumeBtn').hidden=!showResume;document.getElementById('titleBtn').hidden=false;document.getElementById('modal').classList.remove('hidden')}
+function persistRun(){if(gameState!=='running'&&gameState!=='paused')return;const boss=enemies.find(e=>e.kind==='guardian');const data={version:2,player:{x:player.x,y:player.y,health:player.health,maxHealth:player.maxHealth,attackPower:player.attackPower,dashCooldownMax:player.dashCooldownMax},stones:stones.map(s=>s.got),enemies:enemies.map(e=>({hp:e.hp,alive:e.alive,awake:!!e.awake})),elapsed, savedAt:Date.now()};try{localStorage.setItem(SAVE_KEY,JSON.stringify(data));savedRun=data}catch{}}
+function validSave(data){return !!(data&&data.version===2&&data.player&&Number.isFinite(data.player.x)&&Number.isFinite(data.player.y)&&Array.isArray(data.stones)&&data.stones.length===stones.length&&Array.isArray(data.enemies)&&data.enemies.length===enemies.length&&Number.isFinite(data.elapsed)&&data.elapsed>=0)}
+function resetRun(){player.x=1300;player.y=1750;player.health=5;player.maxHealth=5;player.attackPower=1;player.dashCooldownMax=.72;player.attack=0;player.dash=0;player.dashCooldown=0;player.inv=0;player.faceX=0;player.faceY=-1;player.a=0;stones.forEach(s=>s.got=false);const base=[{hp:3,maxHp:3,r:22,kind:'wisp',speed:76,x:900,y:1250},{hp:4,maxHp:4,r:25,kind:'brute',speed:38,x:1650,y:1180},{hp:2,maxHp:2,r:19,kind:'wisp',speed:82,x:1780,y:1450},{hp:3,maxHp:3,r:22,kind:'shade',speed:58,x:1200,y:820},{hp:8,maxHp:8,r:34,kind:'guardian',speed:34,x:1450,y:650}];enemies.forEach((e,i)=>Object.assign(e,base[i],{alive:true,hit:0,flash:0,awake:false,lastAttackId:0,attackTimer:1.2}));elapsed=0;lastSaveAt=0;won=false;started=false;gameState='title';cam.x=cam.y=0;particles.length=0;refreshHud()}
+function restoreRun(data){if(!validSave(data))return false;resetRun();player.x=Math.max(player.r,Math.min(world.w-player.r,data.player.x));player.y=Math.max(player.r,Math.min(world.h-player.r,data.player.y));player.maxHealth=Math.max(5,Math.min(8,Math.floor(data.player.maxHealth)||5));player.health=Math.max(1,Math.min(player.maxHealth,Math.floor(data.player.health)||player.maxHealth));player.attackPower=Math.max(1,Math.min(3,Math.floor(data.player.attackPower)||1));player.dashCooldownMax=Math.max(.42,Math.min(.72,Number(data.player.dashCooldownMax)||.72));stones.forEach((s,i)=>s.got=!!data.stones[i]);enemies.forEach((e,i)=>{const saved=data.enemies[i];e.hp=Math.max(0,Math.min(e.maxHp,Math.floor(saved.hp)));e.alive=!!saved.alive&&e.hp>0;e.awake=!!saved.awake;e.lastAttackId=0;e.attackTimer=1});elapsed=data.elapsed;refreshHud();return true}
+function showTitle(){gameState='title';started=false;const hasSave=validSave(savedRun);document.getElementById('startBtn').hidden=hasSave;document.getElementById('continueBtn').hidden=!hasSave;document.getElementById('newGameBtn').classList.toggle('hidden',!hasSave);const best=(()=>{try{return Number(localStorage.getItem('whisperwood.best.v1'))||0}catch{return 0}})();document.getElementById('bestRun').textContent=best?`BEST VICTORY · ${formatTime(best)}`:'';document.getElementById('start').classList.remove('hide')}
+function beginRun(useSave=false){initAudio();if(useSave){if(!restoreRun(savedRun))resetRun()}else{resetRun();try{localStorage.removeItem(SAVE_KEY)}catch{}savedRun=null}started=true;gameState='running';runStartedAt=performance.now();document.getElementById('start').classList.add('hide');document.getElementById('modal').classList.add('hidden');refreshHud();showMessage(useSave?'Journey resumed':'The forgotten path',useSave?'Your progress has been restored.':'Recover three Sunstones, then face the guardian.',2.6)}
+function togglePause(){if(gameState==='running'){gameState='paused';started=false;keysReset();persistRun();setModal('PAUSED',`Journey time · ${formatTime(elapsed)}. Your progress is saved.`,true);document.getElementById('pauseBtn').setAttribute('aria-label','Resume game')}else if(gameState==='paused'){gameState='running';started=true;runStartedAt=performance.now();document.getElementById('modal').classList.add('hidden');document.getElementById('pauseBtn').setAttribute('aria-label','Pause game')}}
+function keysReset(){for(const key in keys)keys[key]=false;releaseStick()}
+function finishRun(victory){won=victory;gameState=victory?'won':'lost';started=false;keysReset();try{localStorage.removeItem(SAVE_KEY)}catch{}savedRun=null;const time=formatTime(elapsed);if(victory){victorySound();let best=0;try{best=Number(localStorage.getItem('whisperwood.best.v1'))||0;if(!best||elapsed<best)localStorage.setItem('whisperwood.best.v1',String(elapsed))}catch{}setModal('THE GROVE REMEMBERS',`The guardian has fallen. Dawn returns in ${time}.`,false)}else setModal('THE SHADOW PREVAILS',`Your journey ended after ${time}. The grove will remember your courage.`,false);document.getElementById('restartBtn').textContent='PLAY AGAIN';document.getElementById('pauseBtn').setAttribute('aria-label','Pause game')}
+document.getElementById('pauseBtn').addEventListener('click',togglePause);document.getElementById('resumeBtn').addEventListener('click',togglePause);document.getElementById('restartBtn').addEventListener('click',()=>beginRun(false));document.getElementById('titleBtn').addEventListener('click',()=>{document.getElementById('modal').classList.add('hidden');showTitle()});document.getElementById('startBtn').addEventListener('click',()=>beginRun(false));document.getElementById('continueBtn').addEventListener('click',()=>beginRun(true));document.getElementById('newGameBtn').addEventListener('click',()=>beginRun(false));
 function worldToScreen(x,y){return{x:x-cam.x,y:y-cam.y}}
 function drawGround(){
   const sun=ctx.createRadialGradient(W*.58,H*.38,20,W*.58,H*.38,Math.max(W,H)*.75);
@@ -144,26 +163,13 @@ function drawEnemy(e){
     ctx.fillStyle='#d95b63';ctx.fillRect(p.x-24,p.y-50,48*(e.hp/e.maxHp),5);
   }
 }
-function update(dt){if(!started)return;let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;if(dx||dy){player.faceX=dx;player.faceY=dy;player.a=Math.atan2(dy,dx)+Math.PI/2}player.dashCooldown=Math.max(0,player.dashCooldown-dt);let speed=170;if(player.dash>0){speed=430;player.dash=Math.max(0,player.dash-dt);dx=player.dashX;dy=player.dashY}player.vx=dx*speed;player.vy=dy*speed;let nx=player.x+player.vx*dt,ny=player.y+player.vy*dt;if(nx>260&&nx<world.w-260)player.x=nx;if(ny>250&&ny<world.h-180)player.y=ny;if((dx||dy)&&performance.now()>audio.stepAt){stepSound();audio.stepAt=performance.now()+(player.dash>0?150:300)}player.attack=Math.max(0,player.attack-dt);player.inv=Math.max(0,player.inv-dt);
+function update(dt){if(gameState!=='running')return;elapsed+=dt;player.dashCooldown=Math.max(0,player.dashCooldown-dt);player.attack=Math.max(0,player.attack-dt);player.inv=Math.max(0,player.inv-dt);let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;if(dx||dy){player.faceX=dx;player.faceY=dy;player.a=Math.atan2(dy,dx)+Math.PI/2}let speed=170;if(player.dash>0){speed=430;player.dash=Math.max(0,player.dash-dt);dx=player.dashX;dy=player.dashY}player.vx=dx*speed;player.vy=dy*speed;let nx=player.x+player.vx*dt,ny=player.y+player.vy*dt;player.x=Math.max(260,Math.min(world.w-260,nx));player.y=Math.max(250,Math.min(world.h-180,ny));if((dx||dy)&&performance.now()>audio.stepAt){stepSound();audio.stepAt=performance.now()+(player.dash>0?150:300)}
   cam.x+=(player.x-W*.5-cam.x)*.08;cam.y+=(player.y-H*.58-cam.y)*.08;cam.x=Math.max(0,Math.min(world.w-W,cam.x));cam.y=Math.max(0,Math.min(world.h-H,cam.y));
-  enemies.forEach(e=>{
-    if(!e.alive)return;
-    e.hit=Math.max(0,e.hit-dt);e.flash=Math.max(0,e.flash-dt);
-    let ex=player.x-e.x,ey=player.y-e.y,l=Math.hypot(ex,ey);
-    if(l<230&&l>35){e.x+=ex/l*55*dt;e.y+=ey/l*55*dt}
-    if(player.attack>0&&l<58&&e.hit<=0){
-      e.hit=.28;e.flash=.18;e.hp--;
-      e.x-=ex/l*26;e.y-=ey/l*26;
-      enemyHitSound();
-      for(let i=0;i<7;i++){particles.push({x:e.x+(Math.random()-.5)*18,y:e.y-12+(Math.random()-.5)*18,vx:(Math.random()-.5)*130,vy:-30-Math.random()*100,life:.45,max:.45,color:i%2?'#d95b63':'#e9d6aa'})}
-      if(e.hp<=0){e.alive=false;enemySound();showMessage('Shadow dispersed','The enemy is defeated!',.7)}
-    }
-    if(l<38&&player.inv<=0){player.health--;player.inv=1.2;hurtSound();player.x-=ex/l*70;player.y-=ey/l*70;if(player.health<=0){player.health=5;player.x=1300;player.y=1750;showMessage('The grove remembers','A second chance rises...')}else showMessage('Ouch!','Your spirit falters.',.7)}
-  });
-  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.life-=dt;if(p.life<=0){particles.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=180*dt}
-  stones.forEach(s=>{if(!s.got&&Math.hypot(player.x-s.x,player.y-s.y)<55){s.got=true;collectSound();const found=stones.filter(stone=>stone.got).length;document.getElementById('questText').textContent=`Find the Sunstones · ${found}/${stones.length}`;showMessage('Sunstone recovered',`${found} of ${stones.length} ancient lights recovered!`,2)}});
-  if(stones.every(s=>s.got)&&!won){won=true;victorySound();showMessage('WHISPERWOOD IS SAVED','The old grove shines once more.',5);document.getElementById('questText').textContent='Grove restored'}
-  for(let i=0;i<5;i++){let h=document.querySelectorAll('.heart')[i];h&&h.classList.toggle('empty',i>=player.health)}
+  const allStones=stones.every(s=>s.got);let defeatedBoss=false;
+  enemies.forEach(e=>{if(!e.alive)return;if(e.kind==='guardian'&&!allStones)return;if(e.kind==='guardian'&&!e.awake){e.awake=true;showMessage('The Grove Guardian','The Sunstones awaken their ancient protector!',3);refreshHud()}e.hit=Math.max(0,e.hit-dt);e.flash=Math.max(0,e.flash-dt);e.attackTimer=Math.max(0,(e.attackTimer||0)-dt);let ex=player.x-e.x,ey=player.y-e.y,l=Math.hypot(ex,ey)||.001;const reach=e.kind==='guardian'?280:230;if(l<reach&&l>e.r+player.r+4){let speed=e.speed||55;if(e.kind==='shade'&&l<110)speed=-speed*.65;e.x+=ex/l*speed*dt;e.y+=ey/l*speed*dt}if(player.attack>0&&e.lastAttackId!==player.attackId&&l<e.r+player.r+35&&(ex*player.faceX+ey*player.faceY)<10){e.lastAttackId=player.attackId;e.flash=.18;e.hp-=player.attackPower;e.x-=ex/l*30;e.y-=ey/l*30;enemyHitSound();for(let i=0;i<8;i++)particles.push({x:e.x+(Math.random()-.5)*20,y:e.y-12+(Math.random()-.5)*20,vx:(Math.random()-.5)*145,vy:-35-Math.random()*110,life:.46,max:.46,color:i%2?'#d95b63':'#e9d6aa'});document.getElementById('bossValue').textContent=`${Math.max(0,e.hp)} / ${e.maxHp}`;document.getElementById('bossFill').style.width=`${Math.max(0,e.hp/e.maxHp)*100}%`;if(e.hp<=0){e.alive=false;enemySound();if(e.kind==='guardian'){defeatedBoss=true}else showMessage(e.kind==='brute'?'Thorn brute felled':'Shadow dispersed','A shadow has been driven from the grove.',1.1)}}if(l<e.r+player.r+2&&player.inv<=0&&e.attackTimer<=0){player.health--;player.inv=1.05;e.attackTimer=e.kind==='guardian'?1.0:1.35;hurtSound();player.x=Math.max(260,Math.min(world.w-260,player.x+ex/l*64));player.y=Math.max(250,Math.min(world.h-180,player.y+ey/l*64));refreshHud();if(player.health<=0){finishRun(false);return}else showMessage('Ouch!','Dodge with a dash or strike back.',.7)}});
+  if(gameState!=='running')return;if(defeatedBoss){document.getElementById('questText').textContent='Grove restored';finishRun(true);return}
+  for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;if(p.life<=0){particles.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=180*dt}
+  let collected=false;stones.forEach(s=>{if(!s.got&&Math.hypot(player.x-s.x,player.y-s.y)<55){s.got=true;collected=true;player.maxHealth=Math.min(8,player.maxHealth+1);player.health=Math.min(player.maxHealth,player.health+1);player.dashCooldownMax=Math.max(.42,player.dashCooldownMax-.08);const count=stones.filter(stone=>stone.got).length;if(count>=2)player.attackPower=2;if(count>=3)player.attackPower=3;collectSound();showMessage('Sunstone recovered',`${count} of 3 · Vitality restored, blade and dash strengthened.`,2.2)}});if(collected){refreshHud();persistRun()}document.getElementById('dashFill').style.transform=`scaleX(${1-player.dashCooldown/player.dashCooldownMax})`;if(elapsed-lastSaveAt>=5){lastSaveAt=elapsed;persistRun()}
 }
 function render(){
   drawGround();drawRuins();
@@ -178,8 +184,7 @@ function render(){
   });
   particles.forEach(p=>{let s=worldToScreen(p.x,p.y);ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(s.x,s.y,3,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});
 }
-function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
-document.getElementById('startBtn').onclick=()=>{initAudio();tone(330,.35,'triangle',.11,0,495);started=true;document.getElementById('start').classList.add('hide');showMessage('The forgotten path','Reach the three glowing Sunstones',3)};
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);render();requestAnimationFrame(loop)}requestAnimationFrame(loop);showTitle();
 // Android / touch controls
 let stickId=null,sx=0,sy=0;
 const stick=document.getElementById('stick'),knob=document.getElementById('stickKnob');
