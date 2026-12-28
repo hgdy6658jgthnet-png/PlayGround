@@ -57,7 +57,35 @@ function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellips
 function drawTree(t){let p=worldToScreen(t.x,t.y);if(p.x<-100||p.x>W+100||p.y<-100||p.y>H+100)return;ellipse(p.x,p.y+18,t.s*.75,t.s*.28,'rgba(25,55,31,.28)');ctx.fillStyle='#69452d';ctx.fillRect(p.x-7,p.y-t.s*.65,14,t.s*.82);ctx.fillStyle='#3f7d42';ellipse(p.x,p.y-t.s*.75,t.s*.72,t.s*.58,'#4a8648');ellipse(p.x-t.s*.28,p.y-t.s*.55,t.s*.5,t.s*.48,'#5b9650');ellipse(p.x+t.s*.28,p.y-t.s*.55,t.s*.5,t.s*.48,'#3f7742');ellipse(p.x,p.y-t.s*.95,t.s*.48,t.s*.45,'#73a95b')}
 function drawRuins(){let cx=1450,cy=650,p=worldToScreen(cx,cy);if(p.x<-300||p.x>W+300)return;ellipse(p.x,p.y+95,220,55,'rgba(30,65,38,.25)');ctx.fillStyle='#a79b75';ctx.fillRect(p.x-170,p.y-10,340,65);ctx.fillStyle='#c2b789';ctx.fillRect(p.x-155,p.y-28,310,30);ctx.fillStyle='#827b61';for(let i=-2;i<=2;i++){ctx.fillRect(p.x+i*58-16,p.y+55,32,95);ctx.fillStyle='#b6aa82';ctx.fillRect(p.x+i*58-22,p.y+45,44,18);ctx.fillStyle='#827b61'}ctx.fillStyle='#5c6b45';ctx.fillRect(p.x-145,p.y+48,290,18);ctx.fillStyle='#d9c56f';ellipse(p.x,p.y-75,14+Math.sin(performance.now*.003)*3,18,'#f7df86');ellipse(p.x,p.y-75,24,24,'rgba(255,220,100,.12)')}
 function drawStone(s){if(s.got)return;let p=worldToScreen(s.x,s.y);if(p.x<-50||p.x>W+50)return;let bob=Math.sin(performance.now*.004+s.x)*5;ellipse(p.x,p.y+12,20,7,'rgba(20,60,35,.25)');ctx.fillStyle='#79dcc4';ctx.beginPath();ctx.moveTo(p.x,p.y-28+bob);ctx.lineTo(p.x+12,p.y-10+bob);ctx.lineTo(p.x+5,p.y+13+bob);ctx.lineTo(p.x-8,p.y+10+bob);ctx.lineTo(p.x-13,p.y-12+bob);ctx.closePath();ctx.fill();ctx.strokeStyle='#b8fff0';ctx.lineWidth=2;ctx.stroke()}
-function drawPlayer(){let p=worldToScreen(player.x,player.y);ellipse(p.x,p.y+16,23,8,'rgba(20,50,28,.35)');ctx.save();ctx.translate(p.x,p.y);ctx.rotate(player.a);ctx.fillStyle='#3a6c47';ctx.beginPath();ctx.moveTo(-20,6);ctx.lineTo(-14,-20);ctx.lineTo(0,-27);ctx.lineTo(14,-20);ctx.lineTo(20,6);ctx.closePath();ctx.fill();ctx.fillStyle='#d8ad72';ctx.beginPath();ctx.arc(0,-21,10,0,7);ctx.fill();ctx.fillStyle='#315b3c';ctx.beginPath();ctx.moveTo(-12,-27);ctx.quadraticCurveTo(0,-42,12,-27);ctx.fill();ctx.fillStyle='#74a05d';ctx.fillRect(-17,-5,34,23);ctx.fillStyle='#b9a15f';ctx.fillRect(-17,12,34,6);ctx.fillStyle='#d9b27a';ctx.fillRect(-23,8,7,17);ctx.fillRect(16,8,7,17);if(player.attack>0){ctx.rotate(player.attack*.9-.45);ctx.fillStyle='#d8d7c2';ctx.fillRect(20,-4,45,5);ctx.fillStyle='#b8aa66';ctx.fillRect(20,-7,12,11)}ctx.restore()}
+function drawPlayer(){
+  let p=worldToScreen(player.x,player.y);
+  ellipse(p.x,p.y+18,26,9,'rgba(18,38,28,.38)');
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(player.a);
+  // flowing hakama trousers
+  ctx.fillStyle='#20252a';ctx.beginPath();ctx.moveTo(-17,-2);ctx.lineTo(-14,17);ctx.lineTo(-4,22);ctx.lineTo(0,12);ctx.lineTo(4,22);ctx.lineTo(14,17);ctx.lineTo(17,-2);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#697079';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-10,1);ctx.lineTo(-8,18);ctx.moveTo(10,1);ctx.lineTo(8,18);ctx.stroke();
+  // red lacquered samurai armor
+  ctx.fillStyle='#6e1620';ctx.beginPath();ctx.moveTo(-20,-8);ctx.quadraticCurveTo(-16,-31,0,-34);ctx.quadraticCurveTo(16,-31,20,-8);ctx.lineTo(13,10);ctx.lineTo(-13,10);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#1b2023';ctx.fillRect(-17,-5,34,7);ctx.fillStyle='#a99c78';ctx.fillRect(-17,2,34,4);
+  // shoulder guards
+  ctx.fillStyle='#24272b';ctx.beginPath();ctx.ellipse(-20,-7,10,6,.12,0,Math.PI*2);ctx.ellipse(20,-7,10,6,-.12,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#9d2830';ctx.fillRect(-27,-11,14,5);ctx.fillRect(13,-11,14,5);
+  // arms and armored hands
+  ctx.fillStyle='#751a23';ctx.fillRect(-24,1,8,16);ctx.fillRect(16,1,8,16);
+  ctx.fillStyle='#c9a46f';ctx.fillRect(-24,14,8,7);ctx.fillRect(16,14,8,7);
+  // helmeted head
+  ctx.fillStyle='#b4a98a';ctx.beginPath();ctx.arc(0,-27,10,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#15191c';ctx.beginPath();ctx.moveTo(-14,-30);ctx.quadraticCurveTo(-10,-43,0,-45);ctx.quadraticCurveTo(10,-43,14,-30);ctx.quadraticCurveTo(0,-36,-14,-30);ctx.fill();
+  ctx.fillStyle='#9d2830';ctx.beginPath();ctx.moveTo(-13,-29);ctx.quadraticCurveTo(0,-38,13,-29);ctx.lineTo(10,-22);ctx.lineTo(-10,-22);ctx.closePath();ctx.fill();
+  // helmet crest and horns
+  ctx.fillStyle='#d2bd77';ctx.fillRect(-2,-48,4,12);ctx.beginPath();ctx.moveTo(-3,-38);ctx.quadraticCurveTo(-18,-45,-22,-36);ctx.quadraticCurveTo(-17,-35,-6,-31);ctx.fill();ctx.beginPath();ctx.moveTo(3,-38);ctx.quadraticCurveTo(18,-45,22,-36);ctx.quadraticCurveTo(17,-35,6,-31);ctx.fill();
+  // dark face guard
+  ctx.fillStyle='#202326';ctx.fillRect(-8,-27,16,9);ctx.fillStyle='#b9aa7b';ctx.fillRect(-7,-24,14,2);
+  // sword
+  ctx.fillStyle='#8a6d3d';ctx.fillRect(-31,-13,5,29);ctx.fillStyle='#d8d7c5';ctx.fillRect(-29,-20,3,18);
+  if(player.attack>0){ctx.rotate(player.attack*.9-.45);ctx.fillStyle='#dfe2dc';ctx.beginPath();ctx.moveTo(18,-4);ctx.lineTo(66,-4);ctx.lineTo(72,0);ctx.lineTo(66,4);ctx.lineTo(18,4);ctx.closePath();ctx.fill();ctx.fillStyle='#e4b94f';ctx.fillRect(14,-8,12,16);ctx.fillStyle='#4b1b20';ctx.fillRect(10,-3,8,6)}
+  ctx.restore();
+}
 function drawEnemy(e){if(!e.alive)return;let p=worldToScreen(e.x,e.y);if(p.x<-60||p.x>W+60)return;ellipse(p.x,p.y+20,26,9,'rgba(30,35,20,.32)');ctx.fillStyle='#6b3d68';ctx.beginPath();ctx.moveTo(p.x-20,p.y+12);ctx.quadraticCurveTo(p.x-23,p.y-25,p.x,p.y-38);ctx.quadraticCurveTo(p.x+23,p.y-25,p.x+20,p.y+12);ctx.closePath();ctx.fill();ctx.fillStyle='#e6d96e';ctx.beginPath();ctx.arc(p.x-7,p.y-18,3,0,7);ctx.arc(p.x+7,p.y-18,3,0,7);ctx.fill();ctx.fillStyle='#3a2c42';ctx.fillRect(p.x-13,p.y-3,26,5)}
 function update(dt){if(!started)return;let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;let speed=keys.shift?260:170;if(player.dash>0){speed=430;player.dash-=dt}player.vx=dx*speed;player.vy=dy*speed;let nx=player.x+player.vx*dt,ny=player.y+player.vy*dt;if(nx>260&&nx<world.w-260)player.x=nx;if(ny>250&&ny<world.h-180)player.y=ny;if(dx||dy){player.a=Math.atan2(dy,dx)+Math.PI/2;if(performance.now()>audio.stepAt){stepSound();audio.stepAt=performance.now()+ (keys.shift?210:300)}}player.attack=Math.max(0,player.attack-dt);player.inv=Math.max(0,player.inv-dt);
   cam.x+=(player.x-W*.5-cam.x)*.08;cam.y+=(player.y-H*.58-cam.y)*.08;cam.x=Math.max(0,Math.min(world.w-W,cam.x));cam.y=Math.max(0,Math.min(world.h-H,cam.y));
